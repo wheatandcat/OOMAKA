@@ -1,9 +1,6 @@
-import React, { memo, useState, useCallback, useEffect } from "react";
-
 import { Big_Shoulders } from "next/font/google";
+import { memo } from "react";
 import type { Schedule } from "~/generated/prisma/client";
-import usePrevious from "~/hooks/usePrevious";
-import { api } from "~/trpc/react";
 import type dayjs from "~/utils/dayjs";
 import InputItem from "./InputItem";
 import ShareItem from "./ShareItem";
@@ -19,7 +16,7 @@ const bigShoulders = Big_Shoulders({
 type Props = {
   urlId: string;
   date: dayjs.Dayjs;
-  defaultItems: Schedule[];
+  items: Schedule[];
   share?: boolean;
 };
 
@@ -43,42 +40,9 @@ const createArray = (length: number): number[] => {
 };
 
 const Items = (props: Props) => {
-  const [items, setItems] = useState(props.defaultItems ?? []);
-  const prevDate = usePrevious<dayjs.Dayjs>(props.date);
-
-  const schedules = api.schedule.fetchInPeriod.useQuery(
-    {
-      urlId: props.urlId,
-      startDate: props.date.startOf("day").toDate(),
-      endDate: props.date.endOf("month").toDate(),
-    },
-    {
-      trpc: {
-        ssr: false,
-      },
-      enabled: false, // 初回はfetchしない
-    },
-  );
-
+  const { items } = props;
   const month = Number(props.date.format("M"));
   const monthItem = [...(monthText[month - 1] ?? "")];
-
-  const onRefresh = useCallback(async () => {
-    const r = await schedules.refetch();
-    if (r.error) {
-      return;
-    }
-
-    setItems(r.data ?? []);
-  }, [schedules]);
-
-  useEffect(() => {
-    if (prevDate) {
-      if (!prevDate.isSame(props.date, "month")) {
-        setItems(props.defaultItems ?? []);
-      }
-    }
-  }, [prevDate, props.date, props.defaultItems]);
 
   return (
     <div className="flex px-8 sm:w-fit sm:px-0">
@@ -113,15 +77,10 @@ const Items = (props: Props) => {
               urlId={props.urlId}
               id={t.id}
               emoji={t.emoji ?? ""}
-              date={t.date}
+              date={t.day === 99 ? null : t.date}
               value={t.text}
               minDate={props.date}
               maxDate={props.date.endOf("month")}
-              onRefresh={() => {
-                onRefresh().catch((error) => {
-                  console.error(error);
-                });
-              }}
             />
           );
         })}
@@ -136,11 +95,6 @@ const Items = (props: Props) => {
                 urlId={props.urlId}
                 minDate={props.date}
                 maxDate={props.date.endOf("month")}
-                onRefresh={() => {
-                  onRefresh().catch((error) => {
-                    console.error(error);
-                  });
-                }}
               />
             );
           }

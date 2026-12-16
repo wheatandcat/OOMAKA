@@ -9,6 +9,7 @@ import Items from "~/features/schedules/components/Items";
 import Pagination from "~/features/schedules/components/Pagination";
 import Period from "~/features/schedules/components/Period";
 import type { Schedule } from "~/generated/prisma/client";
+import { api } from "~/trpc/react";
 import dayjs from "~/utils/dayjs";
 import { getScheduleInMonth, monthItems } from "~/utils/schedule";
 import PublicationSetting from "./publication-setting";
@@ -24,6 +25,10 @@ type Props = {
 
 export function Template(props: Props) {
   const router = useRouter();
+  const { data: schedules } = api.schedule.fetch.useQuery(
+    { urlId: props.id },
+    { initialData: props.schedules, refetchOnMount: "always" },
+  );
 
   const [startDate, setStartDate] = useState(dayjs());
   const [print, setPrint] = useState(false);
@@ -144,16 +149,15 @@ export function Template(props: Props) {
           />
         </div>
         <div className="flex flex-col flex-nowrap justify-center pt-0 sm:flex-row sm:flex-wrap sm:justify-start sm:pt-10">
-          {months.map((item, index) => (
+          {months.map((item) => (
             <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: 月送り時に Items を再マウントさせないため
-              key={index}
+              key={item.format("YYYY-MM")}
               className="item-container px-0 pb-6 sm:pr-16 sm:pb-16"
             >
               <Items
                 urlId={props.id}
                 date={item}
-                defaultItems={getScheduleInMonth(item, props.schedules ?? [])}
+                items={getScheduleInMonth(item, schedules)}
                 share={print}
               />
             </div>
