@@ -69,17 +69,16 @@ export function Template(props: Props) {
         </div>
 
         <div className="flex flex-col flex-nowrap justify-center pt-0 sm:flex-row sm:flex-wrap sm:justify-start sm:pt-10">
-          {months.map((item, index) => (
+          {months.map((item) => (
             <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: 月送り時に Items を再マウントさせないため
-              key={index}
+              key={item.format("YYYY-MM")}
               className="item-container px-0 pb-6 sm:pr-16 sm:pb-16"
             >
               <Items
                 share
                 urlId={String(props.id)}
                 date={item}
-                defaultItems={getScheduleInMonth(item, props.schedules ?? [])}
+                items={getScheduleInMonth(item, props.schedules ?? [])}
               />
             </div>
           ))}
