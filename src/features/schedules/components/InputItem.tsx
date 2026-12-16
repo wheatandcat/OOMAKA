@@ -1,8 +1,8 @@
 import { Modal } from "@mantine/core";
 import { DatePicker, type DateValue } from "@mantine/dates";
-import { memo, useCallback, useState } from "react";
+import { memo, useState } from "react";
 import { api } from "~/trpc/react";
-import dayjs from "~/utils/dayjs";
+import type dayjs from "~/utils/dayjs";
 import { getEmoji } from "~/utils/emoji";
 
 type Props = {
@@ -13,192 +13,74 @@ type Props = {
   value?: string;
   maxDate: dayjs.Dayjs;
   minDate: dayjs.Dayjs;
-  onRefresh: () => void;
 };
 
 const InputItem = (props: Props) => {
-  const [loading, setLoading] = useState(false);
   const [isComposing, setIsComposing] = useState(false);
-  const [value, setValue] = useState(props.value ?? "");
+  const [draftText, setDraftText] = useState<string>();
+  const [newDate, setNewDate] = useState<DateValue>(null);
   const [isOpen, setIsOpen] = useState(false);
 
-  const [date, setDate] = useState<DateValue | null>(props.date ?? null);
+  const savedText = props.value ?? "";
+  const value = draftText ?? savedText;
+  const date = props.id ? (props.date ?? null) : newDate;
+  const utils = api.useUtils();
+  const refreshSchedules = () =>
+    utils.schedule.fetch.invalidate({ urlId: props.urlId });
   const createMutation = api.schedule.create.useMutation({
-    onError: (error) => {
-      console.log(error);
-    },
-    onSuccess: () => {
-      setLoading(false);
-      props.onRefresh();
+    onSuccess: async () => {
+      await refreshSchedules();
+      setDraftText(undefined);
+      setNewDate(null);
     },
   });
   const deleteMutation = api.schedule.delete.useMutation({
-    onError: (error) => {
-      console.log(error);
-    },
-    onSuccess: () => {
-      props.onRefresh();
-    },
+    onSuccess: refreshSchedules,
   });
   const updateMutation = api.schedule.update.useMutation({
-    onError: (error) => {
-      console.log(error);
-    },
-    onSuccess: () => {
-      props.onRefresh();
+    onSuccess: async () => {
+      await refreshSchedules();
+      setDraftText(undefined);
     },
   });
+  const loading =
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    deleteMutation.isPending;
 
-  const save = useCallback(() => {
-    let emoji = "";
-
-    if (date) {
-      emoji = props.emoji ?? "";
+  const save = (selectedDate: DateValue, emoji: string) => {
+    const variables = {
+      urlId: props.urlId,
+      day: selectedDate?.getDate() ?? 99,
+      date: selectedDate ?? props.maxDate.toDate(),
+      emoji,
+      text: value,
+    };
+    if (props.id) {
+      updateMutation.mutate({ ...variables, id: props.id });
     } else {
-      if (!props.emoji) {
-        emoji = getEmoji(props.minDate);
-      } else {
-        emoji = props.emoji ?? "";
-      }
-    }
-
-    if (value) {
-      if (props.id) {
-        const variables = {
-          id: props.id ?? "",
-          urlId: props.urlId,
-          day: date ? date.getDate() : 99,
-          date: date ? date : dayjs(props.maxDate).toDate(),
-          emoji,
-          text: value,
-        };
-        updateMutation.mutate(variables);
-        return "update";
-      }
-      const variables = {
-        urlId: props.urlId,
-        day: date ? date.getDate() : 99,
-        date: date ? date : dayjs(props.maxDate).toDate(),
-        emoji,
-        text: value,
-      };
-
       createMutation.mutate(variables);
-
-      setValue("");
-      setDate(null);
-      setLoading(true);
-      return "new";
     }
+  };
 
-    // valueが空の場合は削除
-    if (props.id) {
-      const variables = {
-        id: props.id ?? "",
-      };
-      deleteMutation.mutate(variables);
-      return "delete";
+  const saveText = () => {
+    if (loading || draftText === undefined || value === savedText) return;
+    if (value) {
+      save(date, props.emoji || (date ? "" : getEmoji(props.minDate)));
+    } else if (props.id) {
+      deleteMutation.mutate({ id: props.id });
     }
-  }, [
-    date,
-    value,
-    props.emoji,
-    props.minDate,
-    props.id,
-    props.urlId,
-    props.maxDate,
-    updateMutation,
-    createMutation,
-    deleteMutation,
-  ]);
+  };
 
-  const onKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === "Enter" && !isComposing) {
-        if (save() === "new") {
-          e.currentTarget.value = "";
-        }
-      }
-    },
-    [isComposing, save],
-  );
-
-  const onBlur = useCallback(
-    (e: React.FocusEvent<HTMLInputElement>) => {
-      if (value) {
-        if (save() === "new") {
-          e.currentTarget.value = "";
-        }
-      }
-    },
-    [value, save],
-  );
-
-  const onRemoveDate = useCallback(() => {
-    if (props.id) {
-      const variables = {
-        id: props.id ?? "",
-        urlId: props.urlId,
-        day: 99,
-        date: dayjs(props.maxDate).toDate(),
-        emoji: getEmoji(props.minDate),
-        text: value,
-      };
-      updateMutation.mutate(variables);
+  const onChangeDate = (selectedDate: DateValue) => {
+    if (loading) return;
+    if (props.id || value) {
+      save(selectedDate, selectedDate ? "" : getEmoji(props.minDate));
+    } else {
+      setNewDate(selectedDate);
     }
-
-    setDate(null);
     setIsOpen(false);
-  }, [
-    value,
-    props.id,
-    props.urlId,
-    props.minDate,
-    props.maxDate,
-    updateMutation,
-  ]);
-
-  const onChangeDate = useCallback(
-    (tDate: DateValue) => {
-      if (props.id) {
-        const variables = {
-          id: props.id ?? "",
-          urlId: props.urlId,
-          day: tDate?.getDate?.() ?? 99,
-          date: tDate ?? dayjs(props.maxDate).toDate(),
-          emoji: "",
-          text: value,
-        };
-        updateMutation.mutate(variables);
-        setDate(tDate);
-        setIsOpen(false);
-      } else if (value) {
-        const variables = {
-          urlId: props.urlId,
-          day: tDate?.getDate?.() ?? 99,
-          date: tDate ?? dayjs(props.maxDate).toDate(),
-          emoji: "",
-          text: value,
-        };
-        createMutation.mutate(variables);
-        setValue("");
-        setDate(null);
-        setLoading(true);
-        setIsOpen(false);
-      } else {
-        setDate(tDate);
-        setIsOpen(false);
-      }
-    },
-    [
-      props.id,
-      props.urlId,
-      props.maxDate,
-      value,
-      updateMutation,
-      createMutation,
-    ],
-  );
+  };
 
   return (
     <div className="input-item items-center">
@@ -233,7 +115,7 @@ const InputItem = (props: Props) => {
             <button
               type="button"
               className="rounded bg-blue-500 px-4 py-2 font-bold text-white hover:bg-blue-700"
-              onClick={onRemoveDate}
+              onClick={() => onChangeDate(null)}
             >
               日付を解除
             </button>
@@ -246,12 +128,18 @@ const InputItem = (props: Props) => {
           placeholder="タスクを入力"
           value={value}
           onChange={(e) => {
-            setValue(e.currentTarget.value);
+            const text = e.currentTarget.value;
+            setDraftText(text === savedText ? undefined : text);
           }}
           onCompositionStart={() => setIsComposing(true)}
           onCompositionEnd={() => setIsComposing(false)}
-          onBlur={onBlur}
-          onKeyDown={onKeyDown}
+          onBlur={() => {
+            if (value) saveText();
+            else setDraftText(undefined);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !isComposing) saveText();
+          }}
           maxLength={10}
           disabled={loading}
           enterKeyHint="done"
