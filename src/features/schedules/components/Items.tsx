@@ -1,6 +1,6 @@
 import React, { memo, useState, useCallback, useEffect } from "react";
 
-import { Big_Shoulders_Display } from "next/font/google";
+import { Big_Shoulders } from "next/font/google";
 import type { Schedule } from "~/generated/prisma/client";
 import usePrevious from "~/hooks/usePrevious";
 import { api } from "~/trpc/react";
@@ -10,7 +10,7 @@ import ShareItem from "./ShareItem";
 
 const MAX_ITEMS = 5;
 
-const bigShoulders = Big_Shoulders_Display({
+const bigShoulders = Big_Shoulders({
   weight: ["400", "500", "700"],
   subsets: ["latin"],
   display: "swap",
