@@ -144,7 +144,7 @@ fetchInPeriod: publicProcedure
         urlId: input.urlId,
         date: { gte: input.startDate, lte: input.endDate },
       },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      orderBy: [{ day: "asc" }, { createdAt: "asc" }, { id: "asc" }],
     });
   })
 ```

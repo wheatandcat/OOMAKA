@@ -13,8 +13,8 @@ export const scheduleRouter = createTRPCRouter({
         where: {
           urlId: input.urlId,
         },
-        // 登録順で表示し、保存しても並び順が変わらないようにする
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        // 日付順（日付未指定は day=99 で末尾）、同じ日付内は登録順で表示する
+        orderBy: [{ day: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       });
     }),
   fetchInPeriod: publicProcedure
@@ -34,8 +34,8 @@ export const scheduleRouter = createTRPCRouter({
             lte: input.endDate,
           },
         },
-        // 登録順で表示し、保存しても並び順が変わらないようにする
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        // 日付順（日付未指定は day=99 で末尾）、同じ日付内は登録順で表示する
+        orderBy: [{ day: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       });
       return schedules;
     }),
