@@ -1,4 +1,4 @@
-import { Big_Shoulders_Display } from "next/font/google";
+import localFont from "next/font/local";
 import { memo } from "react";
 import type { Schedule } from "~/generated/prisma/client";
 import type dayjs from "~/utils/dayjs";
@@ -7,9 +7,10 @@ import ShareItem from "./ShareItem";
 
 const MAX_ITEMS = 5;
 
-const bigShoulders = Big_Shoulders_Display({
-  weight: ["400", "500", "700"],
-  subsets: ["latin"],
+// Google Fonts経由だとVercelのビルドで取得に失敗することがあるため、セルフホストする
+const bigShoulders = localFont({
+  src: "../fonts/BigShoulders-latin.woff2",
+  weight: "400 700",
   display: "swap",
 });
 
